@@ -44,6 +44,16 @@ if (task.startsWith("record-argv:")) {
 	emitMessage(assistant("done"));
 } else if (task.startsWith("echo:")) {
 	emitMessage(assistant(task.slice("echo:".length)));
+} else if (task === "split-utf8") {
+	// Both streams pause after the first byte of the two-byte "é".
+	const writeSplit = (stream, text) => {
+		const bytes = Buffer.from(text);
+		const middle = bytes.indexOf(Buffer.from("é")) + 1;
+		stream.write(bytes.subarray(0, middle));
+		setTimeout(() => stream.write(bytes.subarray(middle)), 100);
+	};
+	writeSplit(process.stdout, `${JSON.stringify({ type: "message_end", message: assistant("café") })}\n`);
+	writeSplit(process.stderr, "résumé\n");
 } else if (task === "tool-then-final") {
 	emitMessage(assistant("working", { stopReason: "toolUse", toolCall: true }));
 	setTimeout(() => emitMessage(assistant("finished")), 150);

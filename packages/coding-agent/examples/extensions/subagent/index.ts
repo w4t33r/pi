@@ -509,15 +509,18 @@ async function runSingleAgent(
 				return;
 			}
 
-			proc.stdout?.on("data", (data) => {
+			// Decode as streams: a UTF-8 character can be split across two chunks.
+			proc.stdout?.setEncoding("utf8");
+			proc.stderr?.setEncoding("utf8");
+			proc.stdout?.on("data", (data: string) => {
 				// Split only the new text, so a long line arriving in many chunks is not rescanned per chunk.
-				const lines = data.toString().split("\n");
+				const lines = data.split("\n");
 				lines[0] = buffer + lines[0];
 				buffer = lines.pop() || "";
 				for (const line of lines) processLine(line);
 			});
-			proc.stderr?.on("data", (data) => {
-				currentResult.stderr += data.toString();
+			proc.stderr?.on("data", (data: string) => {
+				currentResult.stderr += data;
 			});
 			proc.on("exit", () => {
 				exited = true;

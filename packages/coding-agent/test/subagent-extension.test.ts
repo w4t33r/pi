@@ -17,6 +17,7 @@ const fixtureScenario = {
 	error: "error",
 	modelError: "model-error",
 	signal: "signal",
+	splitUtf8: "split-utf8",
 	toolThenFinal: "tool-then-final",
 	echo: (text: string) => `echo:${text}`,
 	large: (name: string) => `large-${name}`,
@@ -336,6 +337,13 @@ describe("subagent example extension", () => {
 				expect(child.status).toBe("aborted");
 				expect(child.messages).toHaveLength(1);
 			}
+		});
+
+		it("keeps UTF-8 characters that are split across output chunks", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.splitUtf8));
+
+			expect(finalAssistantText(result)).toBe("café");
+			expect(detailsOf(result).results[0].stderr).toBe("résumé\n");
 		});
 
 		it("passes replacement patterns in {previous} through unchanged", async () => {
