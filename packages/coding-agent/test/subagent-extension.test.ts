@@ -25,6 +25,7 @@ const fixtureScenario = {
 	ignoreSigterm: (pidFile: string) => `ignore-sigterm:${pidFile}`,
 	recordArgv: (outputFile: string) => `record-argv:${outputFile}`,
 	recordInvocation: (outputFile: string) => `record-invocation:${outputFile}`,
+	runCommand: (pidFile: string) => `run-command:${pidFile}`,
 	toolWait: (releaseFile: string) => `tool-wait:${releaseFile}`,
 } as const;
 
@@ -337,6 +338,24 @@ describe("subagent example extension", () => {
 				expect(child.status).toBe("aborted");
 				expect(child.messages).toHaveLength(1);
 			}
+		});
+
+		it.runIf(process.platform === "win32")("ends the command a child is running on abort", async () => {
+			const pidFile = join(tempDir, "command.pid");
+			const controller = new AbortController();
+			const execution = executeSubagent(singleTask(fixtureScenario.runCommand(pidFile)), {
+				signal: controller.signal,
+			});
+
+			await waitFor(() => existsSync(pidFile) && readFileSync(pidFile, "utf8") !== "");
+			const pid = Number(readFileSync(pidFile, "utf8"));
+			controller.abort();
+			const result = await execution;
+			const exited = await waitForProcessExit(pid);
+			if (!exited) process.kill(pid, "SIGKILL");
+
+			expect(exited).toBe(true);
+			expect(detailsOf(result).results[0].status).toBe("aborted");
 		});
 
 		it("keeps UTF-8 characters that are split across output chunks", async () => {

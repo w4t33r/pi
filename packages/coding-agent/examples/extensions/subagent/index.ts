@@ -12,7 +12,7 @@
  * Uses JSON mode to capture structured output from subagents.
  */
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -311,6 +311,19 @@ function getPiInvocation(args: string[]): { command: string; args: string[] } {
 
 type OnUpdateCallback = (partial: AgentToolResult<SubagentDetails>) => void;
 
+/**
+ * On Windows a signal ends only the child itself and leaves the command it is running, so end the
+ * whole tree there. Elsewhere pi handles SIGTERM and stops its commands.
+ */
+function terminateChild(child: ChildProcess): boolean {
+	if (process.platform !== "win32" || child.pid === undefined) return child.kill("SIGTERM");
+	const taskkill = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "taskkill.exe");
+	spawn(taskkill, ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore", windowsHide: true }).once("error", () =>
+		child.kill("SIGTERM"),
+	);
+	return true;
+}
+
 interface DispatchDefaults {
 	model?: string;
 	thinkingLevel?: ThinkingLevel;
@@ -487,7 +500,7 @@ async function runSingleAgent(
 			};
 			const abortProcess = () => {
 				if (closed || exited || proc.exitCode !== null || proc.signalCode !== null) return;
-				if (!proc.kill("SIGTERM")) return;
+				if (!terminateChild(proc)) return;
 				wasAborted = true;
 				killTimer = setTimeout(() => {
 					if (!closed && !exited) proc.kill("SIGKILL");

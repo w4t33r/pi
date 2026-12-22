@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 
 const task = process.argv.find((arg) => arg.startsWith("Task: "))?.slice(6) ?? "success";
@@ -54,6 +55,12 @@ if (task.startsWith("record-argv:")) {
 	};
 	writeSplit(process.stdout, `${JSON.stringify({ type: "message_end", message: assistant("café") })}\n`);
 	writeSplit(process.stderr, "résumé\n");
+} else if (task.startsWith("run-command:")) {
+	// Through a shell, as pi runs commands: on Windows, Node ends its direct children when it dies,
+	// but not what a shell started.
+	const script = "require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)";
+	spawn(`"${process.execPath}" -e "${script}" "${task.slice("run-command:".length)}"`, { shell: true, stdio: "ignore" });
+	setInterval(() => {}, 1000);
 } else if (task === "tool-then-final") {
 	emitMessage(assistant("working", { stopReason: "toolUse", toolCall: true }));
 	setTimeout(() => emitMessage(assistant("finished")), 150);
