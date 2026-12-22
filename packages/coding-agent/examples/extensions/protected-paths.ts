@@ -5,6 +5,7 @@
  * Useful for preventing accidental modifications to sensitive files.
  */
 
+import { sep } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
@@ -16,7 +17,9 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		const path = event.input.path as string;
-		const isProtected = protectedPaths.some((p) => path.includes(p));
+		// Windows paths may use backslashes, the patterns use forward slashes.
+		const normalizedPath = path.split(sep).join("/");
+		const isProtected = protectedPaths.some((p) => normalizedPath.includes(p));
 
 		if (isProtected) {
 			if (ctx.hasUI) {
