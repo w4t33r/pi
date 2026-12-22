@@ -18,6 +18,7 @@ const fixtureScenario = {
 	modelError: "model-error",
 	signal: "signal",
 	toolThenFinal: "tool-then-final",
+	echo: (text: string) => `echo:${text}`,
 	large: (name: string) => `large-${name}`,
 	hold: (startsFile: string) => `hold:${startsFile}`,
 	ignoreSigterm: (pidFile: string) => `ignore-sigterm:${pidFile}`,
@@ -335,6 +336,20 @@ describe("subagent example extension", () => {
 				expect(child.status).toBe("aborted");
 				expect(child.messages).toHaveLength(1);
 			}
+		});
+
+		it("passes replacement patterns in {previous} through unchanged", async () => {
+			const output = "Use sed 's/a$/b/' and $& and $$HOME and $' end";
+			const result = await executeSubagent({
+				chain: [
+					{ agent: "worker", task: fixtureScenario.echo(output) },
+					{ agent: "worker", task: fixtureScenario.echo("[{previous}]") },
+				],
+				agentScope: "project",
+				confirmProjectAgents: false,
+			});
+
+			expect(finalAssistantText(result, 1)).toBe(`[${output}]`);
 		});
 
 		it("returns aborted task details when the signal is already aborted", async () => {

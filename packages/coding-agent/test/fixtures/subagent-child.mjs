@@ -42,6 +42,8 @@ if (task.startsWith("record-argv:")) {
 		JSON.stringify({ argv: process.argv, cwd: process.cwd() }),
 	);
 	emitMessage(assistant("done"));
+} else if (task.startsWith("echo:")) {
+	emitMessage(assistant(task.slice("echo:".length)));
 } else if (task === "tool-then-final") {
 	emitMessage(assistant("working", { stopReason: "toolUse", toolCall: true }));
 	setTimeout(() => emitMessage(assistant("finished")), 150);
